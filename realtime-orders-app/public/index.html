@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Real-Time Order Updates</title>
+    <style>
+      :root { color-scheme: dark; font-family: Arial, sans-serif; }
+      body { margin: 0; background: #111827; color: #f3f4f6; }
+      .page { max-width: 980px; margin: 0 auto; padding: 24px; }
+      .card { background: #1f2937; border: 1px solid #374151; border-radius: 14px; padding: 18px; margin-bottom: 18px; box-shadow: 0 10px 24px rgba(0,0,0,0.25); }
+      h1 { margin-top: 0; font-size: 1.8rem; }
+      .status { color: #86efac; font-weight: 700; }
+      #feed { display: grid; gap: 10px; }
+      .item { border: 1px solid #374151; border-radius: 10px; background: #111827; padding: 12px; }
+      .muted { color: #cbd5e1; font-size: 0.95rem; }
+      table { width: 100%; border-collapse: collapse; overflow: hidden; border-radius: 10px; }
+      th, td { border-bottom: 1px solid #374151; padding: 10px; text-align: left; }
+      th { color: #bfdbfe; background: #111827; }
+      code { background: #111827; padding: 2px 6px; border-radius: 6px; }
+    </style>
+  </head>
+  <body>
+    <main class="page">
+      <section class="card">
+        <h1>Real-Time Order Activity</h1>
+        <p class="status">Socket.io connection: <span id="connStatus">Connecting...</span></p>
+        <p class="muted">This page receives live <code>db_change</code> events from the backend without polling.</p>
+      </section>
+
+      <section class="card">
+        <h2>Live Change Feed</h2>
+        <div id="feed"></div>
+      </section>
+
+      <section class="card">
+        <h2>Current Orders</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Customer</th>
+              <th>Product</th>
+              <th>Status</th>
+              <th>Updated</th>
+            </tr>
+          </thead>
+          <tbody id="ordersTable"></tbody>
+        </table>
+      </section>
+    </main>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+      const socket = io();
+      const connStatus = document.getElementById('connStatus');
+      const feed = document.getElementById('feed');
+      const ordersTable = document.getElementById('ordersTable');
+
+      socket.on('connect', () => {
+        connStatus.textContent = 'Connected';
+        connStatus.style.color = '#86efac';
+      });
+
+      socket.on('disconnect', () => {
+        connStatus.textContent = 'Disconnected';
+        connStatus.style.color = '#fca5a5';
+      });
+
+      socket.on('db_change', (payload) => {
+        const timestamp = new Date(payload.receivedAt).toLocaleString();
+        const item = document.createElement('article');
+        item.className = 'item';
+        item.innerHTML = `
+          <strong>${payload.operation.toUpperCase()}</strong> order event received at ${timestamp}<br />
+          <span class="muted">Payload: ${JSON.stringify(payload.data)}</span>
+        `;
+        feed.prepend(item);
+
+        const row = document.createElement('tr');
+        row.innerHTML = `
+          <td>${payload.data.id ?? '—'}</td>
+          <td>${payload.data.customer_name ?? '—'}</td>
+          <td>${payload.data.product_name ?? '—'}</td>
+          <td>${payload.data.status ?? '—'}</td>
+          <td>${timestamp}</td>
+        `;
+        ordersTable.prepend(row);
+      });
+    </script>
+  </body>
+</html>
